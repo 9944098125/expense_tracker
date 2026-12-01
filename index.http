@@ -1,0 +1,63 @@
+@legacyApprovedId = 6b09805da24bbdc24a07d3ef
+@reimbursedId = 6b09805da24bbdc24a07d3da
+
+### GET MONTHLY EXPENSES
+GET http://localhost:4000/api/expenses/summary?month=2026-11
+
+####### UPDATE STATUS ON LEGACY APPROVED EXPENSE
+PATCH http://localhost:4000/api/expenses/{{legacyApprovedId}}/status
+Content-Type: application/json
+
+{
+  "status": "approved"
+}
+
+####### CREATE EXPENSE (LEGACY V1 PAYLOAD)
+POST http://localhost:4000/api/expenses
+Content-Type: application/json
+
+{
+  "description": "Client Cab SFO",
+  "merchant": "Uber",
+  "amount": "$48.50",
+  "category": "Travel & Lodging",
+  "paidBy": "usr_102",
+  "spentAt": "2026-11-22",
+  "tags": "client,travel"
+}
+
+####### CREATE EXPENSE (INVALID PAYLOAD)
+POST http://localhost:4000/api/expenses
+Content-Type: application/json
+
+{
+  "title": "Bad Expense",
+  "merchant": "Test",
+  "amount": -25,
+  "currency": "USD",
+  "type": "expense",
+  "category": "random_garbage",
+  "status": "pending",
+  "paidBy": {
+    "userId": "usr_101",
+    "name": "Maya Lin"
+  },
+  "spentAt": "2026-11-22T10:00:00Z",
+  "tags": []
+}
+
+### UPDATE STATUS (ILLEGAL TRANSITION REIMBURSED TO PENDING)
+PATCH http://localhost:4000/api/expenses/{{reimbursedId}}/status
+Content-Type: application/json
+
+{
+  "status": "pending"
+}
+
+####### UPDATE STATUS (INVALID STATUS VALUE)
+PATCH http://localhost:4000/api/expenses/{{reimbursedId}}/status
+Content-Type: application/json
+
+{
+  "status": "banana"
+}
