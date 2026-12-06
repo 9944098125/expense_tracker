@@ -1,0 +1,541 @@
+QUERIES
+========
+
+
+1. Investigate amount types using aggregation - 
+
+[
+  {
+    $group: {
+      _id: {
+        amountType: { $type: "$amount" },
+        transactionType: { $ifNull: ["$type", "missing"] }
+      },
+      count: { $sum: 1 },
+      total: {
+        $sum: {
+          $cond: [
+            { $isNumber: "$amount" },
+            "$amount",
+            0
+          ]
+        }
+      },
+      minimum: {
+        $min: "$amount"
+      },
+      maximum: {
+        $max: "$amount"
+      }
+    }
+  },
+  {
+    $sort: {
+      count: -1
+    }
+  }
+]
+
+
+2. Inspect negative and positive refunds - 
+
+
+[
+  {
+    $match: {
+      $or: [
+        { amount: { $lt: 0 } },
+        { type: "refund" }
+      ]
+    }
+  },
+  {
+    $project: {
+      amount: 1,
+      type: 1,
+      category: 1,
+      spentAt: 1,
+      date: 1,
+      createdAt: 1,
+      amountType: { type:"amount" }
+    }
+  },
+  {
+    $limit: 30
+  }
+]
+
+
+
+
+
+
+
+
+3. Investigate date drift - 
+
+
+
+[
+  {
+    $group: {
+      _id: {
+        spentAtType: { type:"spentAt" },
+        dateType: { type:"date" },
+        createdAtType: { type:"createdAt" }
+      },
+      count: { $sum: 1 }
+    }
+  },
+  {
+    $sort: {
+      count: -1
+    }
+  }
+]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+4. Demonstrate strict validation rollout failure - 
+
+{
+  $jsonSchema: {
+    bsonType: "object",
+    required: [
+      "amount",
+      "category",
+      "createdAt",
+      "currency",
+      "schemaVersion",
+      "spentAt",
+      "status",
+      "tags",
+      "title",
+      "type",
+      "updatedAt"
+    ],
+    properties: {
+      amount: {
+        bsonType: ["double", "int", "long", "decimal"],
+        minimum: 0.01
+      },
+      category: {
+        bsonType: "string",
+        minLength: 1
+      },
+      createdAt: {
+        bsonType: "date"
+      },
+      updatedAt: {
+        bsonType: "date"
+      },
+      currency: {
+        bsonType: "string",
+        enum: ["USD"]
+      },
+      schemaVersion: {
+        bsonType: "int",
+        enum: [2]
+      },
+      spentAt: {
+        bsonType: "date"
+      },
+      status: {
+        bsonType: "string",
+        enum: [
+          "approved",
+          "pending",
+          "reimbursed",
+          "rejected"
+        ]
+      },
+      tags: {
+        bsonType: "array",
+        items: {
+          bsonType: "string"
+        }
+      },
+      title: {
+        bsonType: "string",
+        minLength: 1
+      },
+      type: {
+        bsonType: "string",
+        enum: ["expense", "refund"]
+      }
+    }
+  }
+}
+
+
+5. Inspect unconvertible data before merging - 
+
+[
+  {
+    $project: {
+      amountRaw: "$amount",
+      amountType: { type:"amount" },
+      amountConverted: {
+        $convert: {
+          input: {
+            $cond: [
+              { $eq: [{ type:"amount" }, "string"] },
+              {
+                $replaceAll: {
+                  input: {
+                    $replaceAll: {
+                      input: "$amount",
+                      find: "$",
+                      replacement: ""
+                    }
+                  },
+                  find: ",",
+                  replacement: ""
+                }
+              },
+              "$amount"
+            ]
+          },
+          to: "double",
+          onError: null,
+          onNull: null
+        }
+      },
+      spentAtRaw: "$spentAt",
+      dateRaw: "$date",
+      createdAtRaw: "$createdAt"
+    }
+  },
+  {
+    $match: {
+      $or: [
+        { amountConverted: null },
+        {
+          $and: [
+            { spentAtRaw: null },
+            { dateRaw: null },
+            { createdAtRaw: null }
+          ]
+        }
+      ]
+    }
+  }
+]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+6. Build the four stage cleanup pipeline - 
+
+[
+  {
+    $set: {
+      amount: {
+        $abs: {
+          $convert: {
+            input: {
+              $cond: [
+                { $eq: [{ $type: "$amount" }, "string"] },
+                {
+                  $replaceAll: {
+                    input: {
+                      $replaceAll: {
+                        input: "$amount",
+                        find: { $literal: "$" },
+                        replacement: ""
+                      }
+                    },
+                    find: ",",
+                    replacement: ""
+                  }
+                },
+                "$amount"
+              ]
+            },
+            to: "double",
+            onError: null,
+            onNull: null
+          }
+        }
+      },
+      spentAt: {
+        $ifNull: [
+          {
+            $convert: {
+              input: "$spentAt",
+              to: "date",
+              onError: null,
+              onNull: null
+            }
+          },
+          {
+            $ifNull: [
+              {
+                $convert: {
+                  input: "$date",
+                  to: "date",
+                  onError: null,
+                  onNull: null
+                }
+              },
+              {
+                $convert: {
+                  input: "$createdAt",
+                  to: "date",
+                  onError: null,
+                  onNull: null
+                }
+              }
+            ]
+          }
+        ]
+      },
+      createdAt: {
+        $convert: {
+          input: "$createdAt",
+          to: "date",
+          onError: null,
+          onNull: null
+        }
+      },
+      updatedAt: {
+        $convert: {
+          input: "$updatedAt",
+          to: "date",
+          onError: null,
+          onNull: null
+        }
+      },
+      type: {
+        $cond: [
+          {
+            $or: [
+              { $eq: ["$type", "refund"] },
+              {
+                $and: [
+                  { $isNumber: "$amount" },
+                  { $lt: ["$amount", 0] }
+                ]
+              }
+            ]
+          },
+          "refund",
+          "expense"
+        ]
+      }
+    }
+  },
+  {
+    $set: {
+      category: {
+        $toLower: {
+          $trim: {
+            input: {
+              $ifNull: ["$category", "uncategorized"]
+            }
+          }
+        }
+      },
+      title: {
+        $ifNull: [
+          "$title",
+          {
+            $ifNull: ["$description", "Untitled expense"]
+          }
+        ]
+      },
+      currency: {
+        $ifNull: ["$currency", "USD"]
+      },
+      status: {
+        $ifNull: [
+          "$status",
+          {
+            $cond: [
+              { $eq: ["$approved", true] },
+              "approved",
+              "pending"
+            ]
+          }
+        ]
+      },
+      tags: {
+        $cond: [
+          { $isArray: "$tags" },
+          "$tags",
+          {
+            $cond: [
+              { $eq: [{ $type: "$tags" }, "string"] },
+              {
+                $map: {
+                  input: { $split: ["$tags", ","] },
+                  as: "tag",
+                  in: {
+                    $trim: { input: "$$tag" }
+                  }
+                }
+              },
+              []
+            ]
+          }
+        ]
+      },
+      schemaVersion: 2
+    }
+  },
+  {
+    $unset: [
+      "approved",
+      "date",
+      "description"
+    ]
+  },
+  {
+    $merge: {
+      into: "expenses",
+      on: "_id",
+      whenMatched: "replace",
+      whenNotMatched: "discard"
+    }
+  }
+]
+
+
+
+
+
+
+7. FILTER FOR EXPENSES COLLECTION - 
+
+{
+  status: "approved",
+  category: "food",
+  spentAt: {
+    $gte: ISODate("2026-11-01T00:00:00.000Z"),
+    $lt: ISODate("2026-12-01T00:00:00.000Z")
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+8. Calculate the november net control total - 
+
+
+[
+  {
+    $match: {
+      spentAt: {
+        $gte: ISODate("2026-11-01T00:00:00.000Z"),
+        $lt: ISODate("2026-12-01T00:00:00.000Z")
+      }
+    }
+  },
+  {
+    $group: {
+      _id: null,
+      expenseTotal: {
+        $sum: {
+          $cond: [
+            { eq:["type", "expense"] },
+            "$amount",
+            0
+          ]
+        }
+      },
+     refundTotal: {
+        $sum: {
+          $cond: [
+            { eq:["type", "refund"] },
+            "$amount",
+            0
+          ]
+        }
+      },
+     netTotal: {
+        $sum: {
+          $cond: [
+            { eq:["type", "refund"] },
+            { multiply:["amount", -1] },
+            "$amount"
+          ]
+        }
+      },
+      documentCount: {
+        $sum: 1
+      }
+    }
+  }
+]
+
+
+
+9. Record the final $jsonSchema validation configuration
+
+{
+  "collection": "expense_tracker.expenses",
+  "validation": {
+    "validationLevel": "strict",
+    "validationAction": "error",
+    "validator": {
+      "$jsonSchema": {
+        "bsonType": "object",
+        "required": [
+          "amount",
+          "category",
+          "createdAt",
+          "currency",
+          "schemaVersion",
+          "spentAt",
+          "status",
+          "tags",
+          "title",
+          "type",
+          "updatedAt"
+        ]
+      }
+    }
+  },
+  "indexes": [
+    {
+      "name": "status_1_category_1_spentAt_-1",
+      "key": {
+        "status": 1,
+        "category": 1,
+        "spentAt": -1
+      },
+      "unique": false}]}
