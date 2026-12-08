@@ -138,9 +138,21 @@ export async function createExpense(req: Request, res: Response): Promise<void> 
   try {
     const collection = await getExpensesCollection();
     const now = new Date();
+    const b = req.body as Record<string, unknown>;
+    const amt = typeof b.amount === 'string' ? Number(b.amount.replace(/[$,]/g, '')) : b.amount;
+    const cat = typeof b.category === 'string' ? b.category.trim().toLowerCase() : '';
 
     const newExpense: ExpenseDocument = {
-      ...req.body,
+      ...b,
+      title: (b.title ?? b.description ?? '') as string,
+      amount: Number.isFinite(amt) ? (amt as number) : (b.amount as number | string),
+      currency: (b.currency ?? 'USD') as string,
+      type: (b.type ?? 'expense') as string,
+      category: cat || 'other',
+      status: (b.status ?? 'pending') as string,
+      paidBy: typeof b.paidBy === 'string' ? { userId: b.paidBy, name: b.paidBy } : (b.paidBy as ExpenseDocument['paidBy']),
+      spentAt: b.spentAt ? new Date(String(b.spentAt)) : now,
+      tags: 'other',
       createdAt: now,
       updatedAt: now,
     };
@@ -178,6 +190,13 @@ export async function updateExpenseStatus(req: Request, res: Response): Promise<
     }
 
     const collection = await getExpensesCollection();
+
+    const existing = await collection.findOne({ _id: new ObjectId(id) });
+    if (!existing) { res.status(404).json({ error: 'Expense not found' }); return; }
+    if (!(String(existing.status ?? 'pending') ?? []).includes(status)) {
+      res.status(409).json({ error: `Invalid transition from '${existing.status}' to '${status}'` });
+      return;
+    }
 
     const updated = await collection.findOneAndUpdate(
       { _id: new ObjectId(id) },
