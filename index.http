@@ -1,5 +1,5 @@
-@legacyApprovedId = 6b182ac3b4bebad87c946c52
-@reimbursedId = 6b182ac3b4bebad87c946c3d
+@legacyApprovedId = 6b194102bbe40c6da6f57fb0
+@reimbursedId = 6b194102bbe40c6da6f57f9b
 ###
 GET http://localhost:4000/api/expenses/summary?month=2026-11
 ###
