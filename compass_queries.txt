@@ -1,4 +1,4 @@
-First use these filter and sort items, use sort in options dropdown in documents tab.
+0. First use these filter and sort items, use sort in options dropdown in documents tab.
 
 Filter :{ category: "food" }, 
 Sort :{ spentAt: -1, createdAt: -1 }
