@@ -504,7 +504,10 @@ async function seed(): Promise<void> {
   try {
     const collection = await getExpensesCollection();
     await collection.deleteMany({});
-    const result = await collection.insertMany(docs);
+    // Historical seed rows predate the collection validator (string amounts,
+    // missing type/status, date strings). Load them so the audit data exists;
+    // the validator still applies to normal API writes.
+    const result = await collection.insertMany(docs, { bypassDocumentValidation: true });
     console.log(`Seeded ${result.insertedCount} expense documents into 'expenses' collection.`);
   } catch (error) {
     console.error('Failed to seed database:', error);
