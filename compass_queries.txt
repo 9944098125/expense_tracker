@@ -56,48 +56,8 @@ In the Documents filter bar (Explain Plan)
 Filter : { $or: [{ "paidBy.userId": "usr_102" }, { paidBy: "usr_102" }, { employeeId: "usr_102" }] }
 Sort : { spentAt: -1, createdAt: -1 }
 
-3. Null Conversion Pre-Check (Safety Check Before $merge)
 
-[
-  {
-    $project: {
-      amountRaw: "$amount",
-      amountConverted: {
-        $convert: {
-          input: {
-            $cond: [
-              { $eq: [{ $type: "$amount" }, "string"] },
-              {
-                $replaceAll: {
-                  input: { $replaceAll: { input: "$amount", find: { $literal: "$" }, replacement: "" } },
-                  find: ",",
-                  replacement: ""
-                }
-              },
-              "$amount"
-            ]
-          },
-          to: "double",
-          onError: null,
-          onNull: null
-        }
-      },
-      spentAtRaw: "$spentAt",
-      dateRaw: "$date",
-      createdAtRaw: "$createdAt"
-    }
-  },
-  {
-    $match: {
-      $or: [
-        { amountConverted: null },
-        { $and: [{ spentAtRaw: null }, { dateRaw: null }, { createdAtRaw: null }] }
-      ]
-    }
-  }
-]
-
-4. Candidate 2 (In-Place $set + $unset + $merge Canonicalization)
+3. Candidate 2 (In-Place $set + $unset + $merge Canonicalization)
 
 [
   {
@@ -203,7 +163,7 @@ Sort : { spentAt: -1, createdAt: -1 }
 
 
 
-5. November Control Total Check
+4. November Control Total Check
 
 [
   { $match: { spentAt: { $gte: ISODate("2026-11-01T00:00:00.000Z"), $lt: ISODate("2026-12-01T00:00:00.000Z") } } },
@@ -220,7 +180,7 @@ Sort : { spentAt: -1, createdAt: -1 }
 
 
 
-6. $jsonSchema validation rule
+5. $jsonSchema validation rule
 
 {
   "$jsonSchema": {
