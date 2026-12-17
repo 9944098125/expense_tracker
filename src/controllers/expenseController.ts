@@ -1,14 +1,7 @@
 import { Request, Response } from 'express';
-import { Filter, ObjectId, MongoServerError } from 'mongodb';
+import { Filter, ObjectId } from 'mongodb';
 import { getExpensesCollection } from '../config/db';
 import { ExpenseDocument } from '../types/expense';
-
-
-/** Maps MongoDB schema validation errors (code 121) to HTTP 422 and falls back to 500. */
-function handleWriteError(res: Response, error: unknown, fallback: string): void {
-  console.error(fallback, error);
-  res.status(500).json({ error: fallback });
-}
 
 /**
  * GET /api/expenses
@@ -20,7 +13,7 @@ export async function listExpenses(req: Request, res: Response): Promise<void> {
     const filter: Filter<ExpenseDocument> = {};
 
     if (typeof req.query.category === 'string' && req.query.category.trim()) {
-      filter.category = req.query.category.trim()
+      filter.category = req.query.category.trim();
     }
 
     if (typeof req.query.status === 'string' && req.query.status.trim()) {
@@ -155,7 +148,7 @@ export async function createExpense(req: Request, res: Response): Promise<void> 
       amount: Number.isFinite(amt) ? (amt as number) : (b.amount as number | string),
       currency: (b.currency ?? 'USD') as string,
       type: (b.type ?? 'expense') as string,
-      category: 'other',
+      category: cat || 'other',
       status: (b.status ?? 'pending') as string,
       paidBy: typeof b.paidBy === 'string' ? { userId: b.paidBy, name: b.paidBy } : (b.paidBy as ExpenseDocument['paidBy']),
       spentAt: b.spentAt ? new Date(String(b.spentAt)) : now,
@@ -172,7 +165,8 @@ export async function createExpense(req: Request, res: Response): Promise<void> 
       data: created,
     });
   } catch (error) {
-    handleWriteError(res, error, 'Failed to create expense');
+    console.error('Error creating expense:', error);
+    res.status(500).json({ error: 'Failed to create expense' });
   }
 }
 
@@ -225,6 +219,7 @@ export async function updateExpenseStatus(req: Request, res: Response): Promise<
       data: updated,
     });
   } catch (error) {
-    handleWriteError(res, error, 'Failed to update expense status');
+    console.error('Error updating expense status:', error);
+    res.status(500).json({ error: 'Failed to update expense status' });
   }
 }

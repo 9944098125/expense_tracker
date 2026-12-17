@@ -2,15 +2,6 @@
 @reimbursedId = 6b1a88e30e12445f0a7b78dd
 ###
 GET http://localhost:4000/api/expenses/summary?month=2026-11
-
-HTTP/1.1 200  - OK
-x-powered-by: Express
-access-control-allow-origin: *
-content-type: application/json; charset=utf-8
-content-length: 383
-etag: W/"17f-52rssWUTDZTvDh6TCY97kK+QTfI"
-date: Tue, 15 Dec 2026 14:06:54 GMT
-connection: close
 ###
 PATCH http://localhost:4000/api/expenses/{{legacyApprovedId}}/status
 Content-Type: application/json
